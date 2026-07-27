@@ -169,30 +169,50 @@ slot,baker,bread_name
 3,Alex,Chocolate Chip
 ```
 
-- A slot listed here **competes**.
-- A baker who withdraws is **removed from this file**; their slot becomes unused
-  and any scores cast against it are dropped. No status flag is needed.
-- A slot on the form with no roster row is an **unused slot** — dropped from the
-  election and reported.
+- A slot listed here **competes**. A slot on the form with no roster row is an
+  **unused slot** — dropped from the election and reported.
+- **Dropouts need no mechanism.** STAR's scoring round is independent per
+  candidate: removing an entry cannot change any other entry's total, and the
+  runoff only ever involves the top two. So a withdrawal is just a roster edit —
+  leave the baker off and they are excluded, leave them on and they compete with
+  the scores they earned. Both are safe. No status flag, no special code path.
 
 ### Google Form
 
 Configured once, before the party, then frozen:
 
-- One question per slot, titled exactly `Entry 1` … `Entry N`.
+- One question per slot, titled exactly `Entry 1` … `Entry 12`.
 - Linear scale, **0 to 5**. Questions are **not required** — a guest who did not
   taste an entry leaves it blank.
 - Email collection **off**. "Limit to 1 response" **off** by default.
-- Header copy, prominently: *"Anything left blank counts as ZERO. Taste it before
-  you vote."*
+- Header copy: *"Only score the numbered cards actually on the table. Blank = 0
+  points."* Stated once, factually. There is no obligation to taste or score
+  every loaf.
 
-**N = 8 slots.** Over-provisioning is cheap (unused slots are dropped);
-under-provisioning is expensive, because it forces the one action this design
-forbids — editing the form mid-party.
+**N = 12 slots**, against 7 expected competitors. Over-provisioning is cheap —
+unused slots are dropped by the roster join — while under-provisioning is
+expensive, because it forces the one action this design forbids: editing the form
+mid-party.
 
-Guests see slots for breads that do not exist. This is harmless to the data,
-since the roster join drops them, and is handled with one line of form copy:
-*"Only score the numbered cards actually on the table."*
+Guests will see slots for breads that do not exist. This is harmless to the data.
+Spare questions may be titled with an `N/A` hint, and unused questions can be
+deleted from the form **after voting closes and responses are exported** — never
+during the party.
+
+### The blank-is-zero tradeoff
+
+A blank is a zero, not an abstention. This is canonical STAR and is deliberate,
+but it has a predictable consequence at this scale worth stating plainly: a loaf
+tasted by 5 guests who all score it 5 earns 25 points, while a loaf tasted by 12
+guests averaging 3 earns 36. **Being widely tasted beats being excellent.**
+
+STAR assumes every voter can evaluate every candidate, which holds in a public
+election and does not hold at a tasting party. The host accepts this: it is the
+same property that produces the timeliness incentive above.
+
+The mitigation, if ever wanted, is hosting rather than code — serve a tasting
+flight with a small piece of every loaf on each guest's plate, and ballots
+complete themselves without any rule change.
 
 ### Parsing
 
@@ -308,7 +328,7 @@ recovers the original CSV, a second test can be added against it.
 
 ## Party-night runbook
 
-**Before:** freeze the form with slots 1–8. Print numbered tent cards. Announce
+**Before:** freeze the form with slots 1–12. Print numbered tent cards. Announce
 the rules — blank means zero, voting closes when the party does, late loaves are
 scored by whoever is left.
 
@@ -335,8 +355,10 @@ reveal.
 | Timing | Vote anytime, no reopening | Deadline incentive, announced in advance |
 | Voter ID | Response row index | Anonymous, zero friction, no typos |
 | Deduplication | None | Accepted risk; reported, not enforced |
-| Form edits | Never | The 2025 root cause |
-| Slots provisioned | 8 | Over-provisioning is cheap, under-provisioning forces a form edit |
+| Form edits | Never during the party | The 2025 root cause |
+| Slots provisioned | 12, for 7 expected competitors | Over-provisioning is cheap, under-provisioning forces a form edit |
+| Dropouts | No mechanism; roster edit only | STAR handles removal natively — per-candidate totals are independent |
+| Blank-is-zero tradeoff | Accepted | Widely-tasted beats excellent; inherent to canonical STAR at a tasting party |
 | Tie-break chain | EVC rules only | Removes 2025's invented max-score step |
 | True ties | Return `TrueTie`, host draws lots | Auditable; better party moment |
 | Code shape | Core module + tests + thin notebook | Election rules testable in isolation |
