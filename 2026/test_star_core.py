@@ -1,6 +1,16 @@
 import pytest
 
-from star_core import ElectionError, Entry, FormResponses, load_ballots, load_roster
+from star_core import (
+    ElectionError,
+    Entry,
+    FormResponses,
+    load_ballots,
+    load_roster,
+    prepare_ballots,
+    tasting_counts,
+    unused_slots,
+    validate_roster_against_form,
+)
 
 
 def write(path, text):
@@ -135,3 +145,79 @@ def test_load_ballots_rejects_export_with_no_entry_columns(tmp_path):
 
     with pytest.raises(ElectionError, match="no 'Entry N' columns"):
         load_ballots(path)
+
+
+ROSTER_THREE = [
+    Entry(slot=1, baker="Olivia", bread_name="Nutella Swirl"),
+    Entry(slot=2, baker="Sai", bread_name="Espresso Walnut"),
+    Entry(slot=3, baker="Alex", bread_name="Chocolate Chip"),
+]
+
+
+def test_prepare_ballots_fills_blanks_with_zero():
+    responses = FormResponses(slots=(1, 2, 3), ballots=({1: 5, 3: 2},))
+
+    assert prepare_ballots(responses, ROSTER_THREE) == [{1: 5, 2: 0, 3: 2}]
+
+
+def test_prepare_ballots_drops_slots_with_no_roster_entry():
+    """Slots 4-12 exist on the form all night. Nobody baked for them."""
+    responses = FormResponses(slots=(1, 2, 3, 4), ballots=({1: 5, 4: 3},))
+
+    assert prepare_ballots(responses, ROSTER_THREE) == [{1: 5, 2: 0, 3: 0}]
+
+
+def test_unused_slots_reports_form_slots_nobody_baked_for():
+    responses = FormResponses(slots=(1, 2, 3, 4, 5), ballots=())
+
+    assert unused_slots(responses, ROSTER_THREE) == [4, 5]
+
+
+def test_late_entry_scores_are_never_misattributed():
+    """2025 regression.
+
+    Alex arrived late and became slot 3. Early ballots have no data for slot 3;
+    later ballots do. In 2025 the form was edited at this moment, columns
+    shifted, and Alex's and Olivia's scores had to be swapped by hand for rows
+    0-5. Here the form never changes, so every score must stay on the slot it
+    was cast against, and slot 3 must read zero on the early ballots.
+    """
+    responses = FormResponses(
+        slots=(1, 2, 3),
+        ballots=(
+            {1: 5, 2: 1},          # 19:05, before Alex arrived
+            {1: 4, 2: 2},          # 19:40, before Alex arrived
+            {1: 3, 2: 3, 3: 5},    # 20:50, after Alex arrived
+        ),
+    )
+
+    prepared = prepare_ballots(responses, ROSTER_THREE)
+
+    assert prepared == [
+        {1: 5, 2: 1, 3: 0},
+        {1: 4, 2: 2, 3: 0},
+        {1: 3, 2: 3, 3: 5},
+    ]
+
+
+def test_tasting_counts_ignore_blanks_but_count_explicit_zeros():
+    responses = FormResponses(
+        slots=(1, 2, 3),
+        ballots=({1: 5, 2: 0}, {1: 4}, {}),
+    )
+
+    assert tasting_counts(responses, ROSTER_THREE) == {1: 2, 2: 1, 3: 0}
+
+
+def test_validate_rejects_roster_slot_the_form_has_no_column_for():
+    responses = FormResponses(slots=(1, 2), ballots=())
+
+    with pytest.raises(ElectionError, match=r"under-provisioned"):
+        validate_roster_against_form(responses, ROSTER_THREE)
+
+
+def test_validate_rejects_fewer_than_two_entries():
+    responses = FormResponses(slots=(1, 2, 3), ballots=())
+
+    with pytest.raises(ElectionError, match="at least 2"):
+        validate_roster_against_form(responses, ROSTER_THREE[:1])

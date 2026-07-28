@@ -132,3 +132,55 @@ def load_ballots(path) -> FormResponses:
     return FormResponses(
         slots=tuple(sorted(columns.values())), ballots=tuple(ballots)
     )
+
+
+def validate_roster_against_form(
+    responses: FormResponses, entries: list[Entry]
+) -> None:
+    """Refuse to run on data that cannot be trusted."""
+    if len(entries) < 2:
+        raise ElectionError(
+            f"need at least 2 competing entries, roster has {len(entries)}"
+        )
+    missing = sorted(e.slot for e in entries if e.slot not in responses.slots)
+    if missing:
+        raise ElectionError(
+            f"roster lists slot(s) {missing} but the form has no matching "
+            "'Entry N' column — the form was under-provisioned"
+        )
+
+
+def prepare_ballots(
+    responses: FormResponses, entries: list[Entry]
+) -> list[Ballot]:
+    """Zero-fill blanks and drop slots nobody baked for.
+
+    A blank is a zero: canonical STAR treats an unscored candidate as a last
+    choice, not an abstention.
+    """
+    slots = [entry.slot for entry in entries]
+    return [
+        {slot: ballot.get(slot, 0) for slot in slots}
+        for ballot in responses.ballots
+    ]
+
+
+def unused_slots(responses: FormResponses, entries: list[Entry]) -> list[int]:
+    """Form slots with no roster entry. Reported, never scored."""
+    return sorted(set(responses.slots) - {entry.slot for entry in entries})
+
+
+def tasting_counts(
+    responses: FormResponses, entries: list[Entry]
+) -> dict[int, int]:
+    """How many guests actually scored each entry.
+
+    Read from the raw responses, because after zero-filling a blank and a
+    genuine 0 are indistinguishable. Reporting only — never affects ranking.
+    """
+    return {
+        entry.slot: sum(
+            1 for ballot in responses.ballots if entry.slot in ballot
+        )
+        for entry in entries
+    }
