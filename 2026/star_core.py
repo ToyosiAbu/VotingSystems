@@ -209,3 +209,106 @@ def score_round(ballots: list[Ballot], entries: list[Entry]) -> list[ScoreRow]:
         for entry in entries
     ]
     return sorted(rows, key=lambda row: (-row.total_score, row.slot))
+
+
+@dataclass(frozen=True)
+class HeadToHead:
+    """How many ballots preferred each of two entries.
+
+    Ballots scoring both the same are 'no preference' and are excluded from
+    the runoff totals, per the official rules.
+    """
+
+    prefers_a: int
+    prefers_b: int
+    no_preference: int
+
+
+@dataclass(frozen=True)
+class Finalists:
+    slot_a: int
+    slot_b: int
+
+
+@dataclass(frozen=True)
+class TrueTie:
+    """A tie the ballots cannot resolve. The host draws lots.
+
+    Deliberately not resolved in code: an automatic random pick would be
+    unauditable, and drawing lots is a better party moment.
+    """
+
+    stage: str  # "scoring" or "runoff"
+    slots: tuple[int, ...]
+
+
+def head_to_head(ballots: list[Ballot], slot_a: int, slot_b: int) -> HeadToHead:
+    """Compare two entries within each ballot."""
+    prefers_a = prefers_b = no_preference = 0
+    for ballot in ballots:
+        score_a, score_b = ballot[slot_a], ballot[slot_b]
+        if score_a > score_b:
+            prefers_a += 1
+        elif score_b > score_a:
+            prefers_b += 1
+        else:
+            no_preference += 1
+    return HeadToHead(prefers_a, prefers_b, no_preference)
+
+
+def _beats(ballots: list[Ballot], slot_a: int, slot_b: int) -> bool:
+    result = head_to_head(ballots, slot_a, slot_b)
+    return result.prefers_a > result.prefers_b
+
+
+def _break_scoring_tie(
+    ballots: list[Ballot], slots: list[int], needed: int
+) -> list[int] | TrueTie:
+    """Pick `needed` entries from a tied group by head-to-head wins.
+
+    Equal Vote Coalition rule: a scoring-round tie is broken in favour of the
+    entry preferred by more voters head-to-head. If the cut still cannot be
+    made cleanly, it is a true tie.
+    """
+    wins = {
+        slot: sum(1 for other in slots if other != slot and _beats(ballots, slot, other))
+        for slot in slots
+    }
+    ranked = sorted(slots, key=lambda slot: (-wins[slot], slot))
+
+    if needed < len(ranked) and wins[ranked[needed - 1]] == wins[ranked[needed]]:
+        cutoff = wins[ranked[needed - 1]]
+        return TrueTie(
+            stage="scoring",
+            slots=tuple(slot for slot in ranked if wins[slot] == cutoff),
+        )
+    return ranked[:needed]
+
+
+def select_finalists(
+    ballots: list[Ballot], scores: list[ScoreRow]
+) -> Finalists | TrueTie:
+    """The two highest-scoring entries advance to the runoff."""
+    top_total = scores[0].total_score
+    tied_top = [row.slot for row in scores if row.total_score == top_total]
+
+    if len(tied_top) == 2:
+        return Finalists(slot_a=tied_top[0], slot_b=tied_top[1])
+
+    if len(tied_top) > 2:
+        chosen = _break_scoring_tie(ballots, tied_top, needed=2)
+        if isinstance(chosen, TrueTie):
+            return chosen
+        return Finalists(slot_a=chosen[0], slot_b=chosen[1])
+
+    rest = scores[1:]
+    second_total = rest[0].total_score
+    tied_second = [row.slot for row in rest if row.total_score == second_total]
+
+    if len(tied_second) == 1:
+        return Finalists(slot_a=scores[0].slot, slot_b=tied_second[0])
+
+    chosen = _break_scoring_tie(ballots, tied_second, needed=1)
+    if isinstance(chosen, TrueTie):
+        return chosen
+    return Finalists(slot_a=scores[0].slot, slot_b=chosen[0])

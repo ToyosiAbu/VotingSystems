@@ -3,12 +3,17 @@ import pytest
 from star_core import (
     ElectionError,
     Entry,
+    Finalists,
     FormResponses,
+    HeadToHead,
     ScoreRow,
+    TrueTie,
+    head_to_head,
     load_ballots,
     load_roster,
     prepare_ballots,
     score_round,
+    select_finalists,
     tasting_counts,
     unused_slots,
     validate_roster_against_form,
@@ -277,3 +282,88 @@ def test_score_round_counts_a_zero_filled_blank_against_the_entry():
 
     assert scores[1] == 5
     assert scores[2] == 9
+
+
+def test_head_to_head_counts_preferences_and_no_preference():
+    ballots = [
+        {1: 5, 2: 3},   # prefers 1
+        {1: 2, 2: 4},   # prefers 2
+        {1: 4, 2: 4},   # no preference
+        {1: 0, 2: 0},   # no preference: disliked both equally
+    ]
+
+    assert head_to_head(ballots, 1, 2) == HeadToHead(
+        prefers_a=1, prefers_b=1, no_preference=2
+    )
+
+
+def test_select_finalists_takes_the_two_highest_totals():
+    ballots = [{1: 5, 2: 3, 3: 1}]
+    scores = score_round(ballots, ROSTER_THREE)
+
+    assert select_finalists(ballots, scores) == Finalists(slot_a=1, slot_b=2)
+
+
+def test_two_entries_tied_for_first_are_simply_the_finalists():
+    """No tie-break needed: both advance anyway."""
+    ballots = [{1: 5, 2: 5, 3: 1}]
+    scores = score_round(ballots, ROSTER_THREE)
+
+    assert select_finalists(ballots, scores) == Finalists(slot_a=1, slot_b=2)
+
+
+def test_tie_for_second_is_broken_by_head_to_head_preference():
+    """Slots 2 and 3 both total 5. Two ballots of three prefer slot 3
+    head-to-head, so slot 3 takes the second finalist place."""
+    ballots = [
+        {1: 5, 2: 5, 3: 2},
+        {1: 5, 2: 0, 3: 2},
+        {1: 5, 2: 0, 3: 1},
+    ]
+    scores = score_round(ballots, ROSTER_THREE)
+    assert scores[1].total_score == scores[2].total_score == 5
+    assert head_to_head(ballots, 3, 2).prefers_a == 2
+
+    assert select_finalists(ballots, scores) == Finalists(slot_a=1, slot_b=3)
+
+
+def test_three_way_tie_for_first_is_broken_by_head_to_head_wins():
+    """All three total 12. Slots 1 and 2 each win one head-to-head matchup and
+    slot 3 wins none, so 1 and 2 advance."""
+    ballots = [
+        {1: 5, 2: 4, 3: 3},
+        {1: 5, 2: 4, 3: 3},
+        {1: 2, 2: 4, 3: 3},
+        {1: 0, 2: 0, 3: 3},
+    ]
+    scores = score_round(ballots, ROSTER_THREE)
+    assert {row.total_score for row in scores} == {12}
+
+    assert select_finalists(ballots, scores) == Finalists(slot_a=1, slot_b=2)
+
+
+def test_three_way_tie_no_ballot_can_separate_is_a_true_tie():
+    """All three total 12 and every head-to-head matchup is 1-1, so the
+    ballots cannot produce a cut. The host draws lots."""
+    ballots = [
+        {1: 5, 2: 4, 3: 3},
+        {1: 3, 2: 4, 3: 5},
+        {1: 4, 2: 4, 3: 4},
+    ]
+    scores = score_round(ballots, ROSTER_THREE)
+    assert {row.total_score for row in scores} == {12}
+
+    assert select_finalists(ballots, scores) == TrueTie(
+        stage="scoring", slots=(1, 2, 3)
+    )
+
+
+def test_unbreakable_scoring_tie_returns_true_tie_and_never_picks_randomly():
+    """Slots 2 and 3 tie for second on 6 points each, and every ballot scores
+    them identically, so head-to-head cannot separate them either."""
+    ballots = [{1: 5, 2: 3, 3: 3}, {1: 5, 2: 3, 3: 3}]
+    scores = score_round(ballots, ROSTER_THREE)
+
+    result = select_finalists(ballots, scores)
+
+    assert result == TrueTie(stage="scoring", slots=(2, 3))
