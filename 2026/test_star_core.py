@@ -199,6 +199,23 @@ def test_load_ballots_rejects_two_columns_for_the_same_slot(tmp_path):
         load_ballots(path)
 
 
+def test_load_ballots_rejects_two_identically_named_columns(tmp_path):
+    """Two form questions titled exactly the same both mean slot 3.
+
+    csv.DictReader collapses identical header keys when building each row, so
+    without an explicit check against the raw header list one of the scores
+    disappears silently — the same class of silent misattribution this parser
+    exists to prevent.
+    """
+    path = write(
+        tmp_path / "responses.csv",
+        "Timestamp,Entry 3,Entry 3\n2026-08-01 19:05:00,5,1\n",
+    )
+
+    with pytest.raises(ElectionError, match="same slot 3"):
+        load_ballots(path)
+
+
 ROSTER_THREE = [
     Entry(slot=1, baker="Olivia", bread_name="Nutella Swirl"),
     Entry(slot=2, baker="Sai", bread_name="Espresso Walnut"),

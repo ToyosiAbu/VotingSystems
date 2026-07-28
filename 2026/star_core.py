@@ -99,27 +99,43 @@ def load_ballots(path) -> FormResponses:
     """
     with open(path, newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
-        columns: dict[str, int] = {}
+
+        # Two header *positions* can claim one slot — either two distinct
+        # spellings ('Entry 3' and 'Entry 03') or two byte-identical headers
+        # ('Entry 3' twice). The identical case must be checked against
+        # reader.fieldnames (a list, so duplicates survive) rather than a
+        # name-keyed dict: csv.DictReader collapses identical header keys
+        # when building each row, so a dict built from fieldnames would only
+        # ever see one 'Entry 3' and silently keep just its last score.
+        # Either way a real score would be discarded, so this is a hard
+        # error, raised before any data row is read, exactly like a
+        # duplicate roster slot.
+        first_header_for: dict[int, str] = {}
         for name in reader.fieldnames or []:
             match = ENTRY_COLUMN.match(name.strip())
-            if match:
-                columns[name] = int(match.group(1))
+            if not match:
+                continue
+            slot = int(match.group(1))
+            if slot in first_header_for:
+                previous = first_header_for[slot]
+                if previous == name:
+                    raise ElectionError(
+                        f"column {name!r} appears twice, both for the same "
+                        f"slot {slot}"
+                    )
+                raise ElectionError(
+                    f"columns {previous!r} and {name!r} both refer to the "
+                    f"same slot {slot}"
+                )
+            first_header_for[slot] = name
+
+        columns: dict[str, int] = {
+            name: slot for slot, name in first_header_for.items()
+        }
         if not columns:
             raise ElectionError(
                 "no 'Entry N' columns found in the responses export"
             )
-
-        # Two headers can mean one slot ('Entry 3' twice, or 'Entry 3' and
-        # 'Entry 03'). Keeping either one would silently discard a real score,
-        # so this is a hard error exactly like a duplicate roster slot.
-        first_header_for: dict[int, str] = {}
-        for name, slot in columns.items():
-            if slot in first_header_for:
-                raise ElectionError(
-                    f"columns {first_header_for[slot]!r} and {name!r} both "
-                    f"refer to the same slot {slot}"
-                )
-            first_header_for[slot] = name
 
         ballots: list[Ballot] = []
         for row_no, row in enumerate(reader, start=2):
