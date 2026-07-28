@@ -548,3 +548,52 @@ def test_runoff_winner_is_always_one_of_the_two_finalists(rows):
             result.finalists.slot_a,
             result.finalists.slot_b,
         )
+
+
+def test_run_election_propagates_a_scoring_stage_true_tie_intact():
+    """A scoring-round tie must reach the host with its detail unchanged.
+
+    Slots 2 and 3 tie for second on 6 points and no ballot separates them, so
+    slot 1 is through and the draw fills one place. `run_election` must hand
+    that back untouched rather than swallowing it or attempting a runoff — the
+    places/qualified fields are what tell the host what they are drawing for.
+    """
+    responses = FormResponses(
+        slots=(1, 2, 3),
+        ballots=({1: 5, 2: 3, 3: 3}, {1: 5, 2: 3, 3: 3}),
+    )
+
+    assert run_election(responses, ROSTER_THREE) == TrueTie(
+        stage="scoring", slots=(2, 3), places=1, qualified=(1,)
+    )
+
+
+@given(
+    st.lists(
+        st.lists(st.integers(min_value=0, max_value=5), min_size=3, max_size=3),
+        min_size=1,
+        max_size=12,
+    )
+)
+def test_every_ballot_lands_in_exactly_one_runoff_bucket(rows):
+    """Conservation law: each ballot either prefers one finalist or neither.
+
+    Ballots scoring both finalists equally are 'no preference' and are excluded
+    from the vote totals — but they must still be counted, not dropped. The
+    three buckets must therefore account for every ballot cast.
+    """
+    responses = FormResponses(
+        slots=(1, 2, 3),
+        ballots=tuple({1: r[0], 2: r[1], 3: r[2]} for r in rows),
+    )
+
+    result = run_election(responses, ROSTER_THREE)
+
+    if isinstance(result, ElectionResult):
+        runoff_result = result.runoff
+        assert (
+            runoff_result.votes_a
+            + runoff_result.votes_b
+            + runoff_result.no_preference
+            == result.n_ballots
+        )
