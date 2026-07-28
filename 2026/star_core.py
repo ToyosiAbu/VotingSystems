@@ -42,6 +42,20 @@ class Entry:
         return f"{self.bread_name} ({self.baker})"
 
 
+#: One ballot: slot number to score. Before zero-filling, only scored slots
+#: are present; after prepare_ballots, every competing slot is present.
+Ballot = dict[int, int]
+
+
+@dataclass(frozen=True)
+class FormResponses:
+    """The form export. `slots` is every 'Entry N' column that exists on the
+    form, whether or not a bread was ever assigned to it."""
+
+    slots: tuple[int, ...]
+    ballots: tuple[Ballot, ...]
+
+
 def load_roster(path) -> list[Entry]:
     """Read roster.csv. Slots listed here compete; everything else is unused."""
     with open(path, newline="", encoding="utf-8") as handle:
@@ -73,3 +87,48 @@ def load_roster(path) -> list[Entry]:
                 )
             )
     return entries
+
+
+def load_ballots(path) -> FormResponses:
+    """Read the Google Form responses export.
+
+    Blank cells are omitted rather than zero-filled, so tasting counts can be
+    derived later. The election itself treats them as zeros.
+    """
+    with open(path, newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        columns: dict[str, int] = {}
+        for name in reader.fieldnames or []:
+            match = ENTRY_COLUMN.match(name.strip())
+            if match:
+                columns[name] = int(match.group(1))
+        if not columns:
+            raise ElectionError(
+                "no 'Entry N' columns found in the responses export"
+            )
+
+        ballots: list[Ballot] = []
+        for row_no, row in enumerate(reader, start=2):
+            ballot: Ballot = {}
+            for name, slot in columns.items():
+                raw = (row.get(name) or "").strip()
+                if not raw:
+                    continue
+                try:
+                    score = int(raw)
+                except ValueError:
+                    raise ElectionError(
+                        f"row {row_no}, {name!r}: "
+                        f"score {raw!r} is not a whole number"
+                    ) from None
+                if not MIN_SCORE <= score <= MAX_SCORE:
+                    raise ElectionError(
+                        f"row {row_no}, {name!r}: score {score} is outside "
+                        f"{MIN_SCORE}-{MAX_SCORE}"
+                    )
+                ballot[slot] = score
+            ballots.append(ballot)
+
+    return FormResponses(
+        slots=tuple(sorted(columns.values())), ballots=tuple(ballots)
+    )
