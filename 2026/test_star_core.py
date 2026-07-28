@@ -4,9 +4,11 @@ from star_core import (
     ElectionError,
     Entry,
     FormResponses,
+    ScoreRow,
     load_ballots,
     load_roster,
     prepare_ballots,
+    score_round,
     tasting_counts,
     unused_slots,
     validate_roster_against_form,
@@ -232,3 +234,46 @@ def test_validate_rejects_fewer_than_two_entries():
 
     with pytest.raises(ElectionError, match="at least 2"):
         validate_roster_against_form(responses, ROSTER_THREE[:1])
+
+
+def test_score_round_sums_and_never_averages():
+    """Canonical STAR adds up the stars.
+
+    Slots 1 and 3 both average 5.0 across the ballots that scored them, so
+    averaging would tie them. Summing ranks slot 1 first, which is the method
+    as specified.
+    """
+    ballots = [
+        {1: 5, 2: 3, 3: 0},
+        {1: 5, 2: 3, 3: 0},
+        {1: 0, 2: 3, 3: 5},
+    ]
+
+    assert score_round(ballots, ROSTER_THREE) == [
+        ScoreRow(slot=1, total_score=10),
+        ScoreRow(slot=2, total_score=9),
+        ScoreRow(slot=3, total_score=5),
+    ]
+
+
+def test_score_round_orders_by_total_descending():
+    ballots = [{1: 1, 2: 5, 3: 3}]
+
+    assert [row.slot for row in score_round(ballots, ROSTER_THREE)] == [2, 3, 1]
+
+
+def test_score_round_breaks_equal_totals_by_slot_for_determinism():
+    ballots = [{1: 4, 2: 4, 3: 4}]
+
+    assert [row.slot for row in score_round(ballots, ROSTER_THREE)] == [1, 2, 3]
+
+
+def test_score_round_counts_a_zero_filled_blank_against_the_entry():
+    """The blank-is-zero tradeoff: a loaf tasted by one guest who loved it
+    loses to a loaf tasted by three who merely liked it."""
+    ballots = [{1: 5, 2: 3, 3: 0}, {1: 0, 2: 3, 3: 0}, {1: 0, 2: 3, 3: 0}]
+
+    scores = {row.slot: row.total_score for row in score_round(ballots, ROSTER_THREE)}
+
+    assert scores[1] == 5
+    assert scores[2] == 9

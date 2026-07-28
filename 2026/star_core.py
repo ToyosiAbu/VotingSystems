@@ -184,3 +184,28 @@ def tasting_counts(
         )
         for entry in entries
     }
+
+
+@dataclass(frozen=True)
+class ScoreRow:
+    """One entry's scoring-round total."""
+
+    slot: int
+    total_score: int
+
+
+def score_round(ballots: list[Ballot], entries: list[Entry]) -> list[ScoreRow]:
+    """Add up the scores for each entry, highest first.
+
+    Summed, never averaged: averaging would be a different voting method.
+    Ties are ordered by slot so the output is deterministic; genuine ties are
+    resolved by select_finalists, not here.
+    """
+    rows = [
+        ScoreRow(
+            slot=entry.slot,
+            total_score=sum(ballot[entry.slot] for ballot in ballots),
+        )
+        for entry in entries
+    ]
+    return sorted(rows, key=lambda row: (-row.total_score, row.slot))
