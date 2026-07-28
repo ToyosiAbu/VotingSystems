@@ -328,3 +328,84 @@ def select_finalists(
             qualified=(scores[0].slot,) + chosen.qualified,
         )
     return Finalists(slot_a=scores[0].slot, slot_b=chosen[0])
+
+
+@dataclass(frozen=True)
+class RunoffResult:
+    """The automatic runoff between the two finalists."""
+
+    winner_slot: int
+    finalist_a: int
+    finalist_b: int
+    votes_a: int
+    votes_b: int
+    no_preference: int
+    decided_by: str  # "runoff" or "runoff_tie_higher_score"
+
+
+@dataclass(frozen=True)
+class ElectionResult:
+    scores: list[ScoreRow]
+    finalists: Finalists
+    runoff: RunoffResult
+    winner: Entry
+    unused_slots: list[int]
+    n_ballots: int
+
+
+def runoff(
+    ballots: list[Ballot], scores: list[ScoreRow], slot_a: int, slot_b: int
+) -> RunoffResult | TrueTie:
+    """Each ballot's full vote goes to the finalist it scored higher.
+
+    A runoff tie is broken by the higher scoring-round total, per the Equal
+    Vote Coalition rules.
+    """
+    preference = head_to_head(ballots, slot_a, slot_b)
+    totals = {row.slot: row.total_score for row in scores}
+
+    if preference.prefers_a != preference.prefers_b:
+        winner = slot_a if preference.prefers_a > preference.prefers_b else slot_b
+        decided_by = "runoff"
+    elif totals[slot_a] != totals[slot_b]:
+        winner = slot_a if totals[slot_a] > totals[slot_b] else slot_b
+        decided_by = "runoff_tie_higher_score"
+    else:
+        return TrueTie(stage="runoff", slots=(slot_a, slot_b))
+
+    return RunoffResult(
+        winner_slot=winner,
+        finalist_a=slot_a,
+        finalist_b=slot_b,
+        votes_a=preference.prefers_a,
+        votes_b=preference.prefers_b,
+        no_preference=preference.no_preference,
+        decided_by=decided_by,
+    )
+
+
+def run_election(
+    responses: FormResponses, roster: list[Entry]
+) -> ElectionResult | TrueTie:
+    """Run the whole election: validate, score, pick finalists, run the runoff."""
+    validate_roster_against_form(responses, roster)
+    ballots = prepare_ballots(responses, roster)
+    scores = score_round(ballots, roster)
+
+    finalists = select_finalists(ballots, scores)
+    if isinstance(finalists, TrueTie):
+        return finalists
+
+    outcome = runoff(ballots, scores, finalists.slot_a, finalists.slot_b)
+    if isinstance(outcome, TrueTie):
+        return outcome
+
+    winner = next(e for e in roster if e.slot == outcome.winner_slot)
+    return ElectionResult(
+        scores=scores,
+        finalists=finalists,
+        runoff=outcome,
+        winner=winner,
+        unused_slots=unused_slots(responses, roster),
+        n_ballots=len(ballots),
+    )

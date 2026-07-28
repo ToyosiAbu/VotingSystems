@@ -1,17 +1,23 @@
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from star_core import (
     ElectionError,
+    ElectionResult,
     Entry,
     Finalists,
     FormResponses,
     HeadToHead,
+    RunoffResult,
     ScoreRow,
     TrueTie,
     head_to_head,
     load_ballots,
     load_roster,
     prepare_ballots,
+    run_election,
+    runoff,
     score_round,
     select_finalists,
     tasting_counts,
@@ -395,3 +401,150 @@ def test_asymmetric_scoring_tie_names_the_entry_that_already_qualified():
     assert select_finalists(ballots, scores) == TrueTie(
         stage="scoring", slots=(2, 4), places=1, qualified=(3,)
     )
+
+
+def test_runoff_gives_each_ballot_one_vote_to_its_preferred_finalist():
+    """Ballots scoring both finalists equally are 'no preference' and are
+    excluded from the vote totals."""
+    ballots = [
+        {1: 5, 2: 4, 3: 0},
+        {1: 4, 2: 5, 3: 0},
+        {1: 5, 2: 1, 3: 0},
+        {1: 3, 2: 3, 3: 0},
+    ]
+    scores = score_round(ballots, ROSTER_THREE)
+
+    result = runoff(ballots, scores, 1, 2)
+
+    assert result == RunoffResult(
+        winner_slot=1,
+        finalist_a=1,
+        finalist_b=2,
+        votes_a=2,
+        votes_b=1,
+        no_preference=1,
+        decided_by="runoff",
+    )
+
+
+def test_runoff_winner_can_be_the_lower_scoring_finalist():
+    """The whole point of the automatic runoff, and the reason we cannot just
+    rank by total: slot 2 leads the scoring round 21-14, but more ballots
+    prefer slot 1, so slot 1 wins."""
+    ballots = [
+        {1: 5, 2: 4, 3: 0},
+        {1: 5, 2: 4, 3: 0},
+        {1: 0, 2: 5, 3: 0},
+        {1: 0, 2: 5, 3: 0},
+        {1: 4, 2: 3, 3: 0},
+    ]
+    scores = score_round(ballots, ROSTER_THREE)
+    assert (scores[0].slot, scores[0].total_score) == (2, 21)
+    assert (scores[1].slot, scores[1].total_score) == (1, 14)
+
+    result = runoff(ballots, scores, 2, 1)
+
+    assert result.winner_slot == 1
+    assert (result.votes_a, result.votes_b) == (2, 3)
+    assert result.decided_by == "runoff"
+
+
+def test_runoff_tie_is_broken_by_higher_total_score():
+    ballots = [{1: 5, 2: 0, 3: 0}, {1: 0, 2: 4, 3: 0}]
+    scores = score_round(ballots, ROSTER_THREE)
+
+    result = runoff(ballots, scores, 1, 2)
+
+    assert result.votes_a == result.votes_b == 1
+    assert result.winner_slot == 1
+    assert result.decided_by == "runoff_tie_higher_score"
+
+
+def test_unbreakable_runoff_tie_returns_true_tie():
+    ballots = [{1: 5, 2: 0, 3: 0}, {1: 0, 2: 5, 3: 0}]
+    scores = score_round(ballots, ROSTER_THREE)
+
+    assert runoff(ballots, scores, 1, 2) == TrueTie(stage="runoff", slots=(1, 2))
+
+
+def test_run_election_reveals_the_winning_entry_with_names():
+    responses = FormResponses(
+        slots=(1, 2, 3, 4),
+        ballots=({1: 5, 2: 1, 3: 0}, {1: 5, 2: 2, 3: 1}, {1: 4, 2: 0, 3: 0}),
+    )
+
+    result = run_election(responses, ROSTER_THREE)
+
+    assert isinstance(result, ElectionResult)
+    assert result.winner == ROSTER_THREE[0]
+    assert result.winner.label == "Nutella Swirl (Olivia)"
+    assert result.unused_slots == [4]
+    assert result.n_ballots == 3
+
+
+def test_run_election_lets_one_baker_enter_two_loaves_independently():
+    """Alex's two loaves compete separately and are never combined."""
+    roster = [
+        Entry(slot=1, baker="Olivia", bread_name="Nutella Swirl"),
+        Entry(slot=2, baker="Alex", bread_name="Chocolate Chip"),
+        Entry(slot=3, baker="Alex", bread_name="Espresso Walnut"),
+    ]
+    responses = FormResponses(
+        slots=(1, 2, 3),
+        ballots=({1: 3, 2: 2, 3: 5}, {1: 3, 2: 2, 3: 5}),
+    )
+
+    result = run_election(responses, roster)
+
+    assert result.winner.bread_name == "Espresso Walnut"
+    # Combining Alex's loaves would give 14 and wrongly beat Olivia's 6.
+    totals = {row.slot: row.total_score for row in result.scores}
+    assert totals == {1: 6, 2: 4, 3: 10}
+
+
+def test_run_election_propagates_a_true_tie():
+    responses = FormResponses(slots=(1, 2), ballots=({1: 5, 2: 5},))
+    roster = ROSTER_THREE[:2]
+
+    assert run_election(responses, roster) == TrueTie(stage="runoff", slots=(1, 2))
+
+
+@given(
+    st.lists(
+        st.lists(st.integers(min_value=0, max_value=5), min_size=3, max_size=3),
+        min_size=1,
+        max_size=12,
+    )
+)
+def test_winner_is_always_a_competing_entry(rows):
+    responses = FormResponses(
+        slots=(1, 2, 3),
+        ballots=tuple({1: r[0], 2: r[1], 3: r[2]} for r in rows),
+    )
+
+    result = run_election(responses, ROSTER_THREE)
+
+    if isinstance(result, ElectionResult):
+        assert result.winner in ROSTER_THREE
+
+
+@given(
+    st.lists(
+        st.lists(st.integers(min_value=0, max_value=5), min_size=3, max_size=3),
+        min_size=1,
+        max_size=12,
+    )
+)
+def test_runoff_winner_is_always_one_of_the_two_finalists(rows):
+    responses = FormResponses(
+        slots=(1, 2, 3),
+        ballots=tuple({1: r[0], 2: r[1], 3: r[2]} for r in rows),
+    )
+
+    result = run_election(responses, ROSTER_THREE)
+
+    if isinstance(result, ElectionResult):
+        assert result.winner.slot in (
+            result.finalists.slot_a,
+            result.finalists.slot_b,
+        )
