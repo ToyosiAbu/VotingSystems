@@ -236,10 +236,17 @@ class TrueTie:
 
     Deliberately not resolved in code: an automatic random pick would be
     unauditable, and drawing lots is a better party moment.
+
+    `slots` are the contested entries to draw between. `places` is how many
+    positions the draw fills. `qualified` names entries that already secured a
+    place outright and are NOT part of the draw — without it an asymmetric tie
+    would silently lose the entry that won its place.
     """
 
     stage: str  # "scoring" or "runoff"
     slots: tuple[int, ...]
+    places: int = 1
+    qualified: tuple[int, ...] = ()
 
 
 def head_to_head(ballots: list[Ballot], slot_a: int, slot_b: int) -> HeadToHead:
@@ -278,9 +285,13 @@ def _break_scoring_tie(
 
     if needed < len(ranked) and wins[ranked[needed - 1]] == wins[ranked[needed]]:
         cutoff = wins[ranked[needed - 1]]
+        qualified = tuple(slot for slot in ranked if wins[slot] > cutoff)
+        contested = tuple(sorted(slot for slot in ranked if wins[slot] == cutoff))
         return TrueTie(
             stage="scoring",
-            slots=tuple(slot for slot in ranked if wins[slot] == cutoff),
+            slots=contested,
+            places=needed - len(qualified),
+            qualified=qualified,
         )
     return ranked[:needed]
 
@@ -310,5 +321,10 @@ def select_finalists(
 
     chosen = _break_scoring_tie(ballots, tied_second, needed=1)
     if isinstance(chosen, TrueTie):
-        return chosen
+        return TrueTie(
+            stage=chosen.stage,
+            slots=chosen.slots,
+            places=chosen.places,
+            qualified=(scores[0].slot,) + chosen.qualified,
+        )
     return Finalists(slot_a=scores[0].slot, slot_b=chosen[0])

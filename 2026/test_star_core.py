@@ -354,7 +354,7 @@ def test_three_way_tie_no_ballot_can_separate_is_a_true_tie():
     assert {row.total_score for row in scores} == {12}
 
     assert select_finalists(ballots, scores) == TrueTie(
-        stage="scoring", slots=(1, 2, 3)
+        stage="scoring", slots=(1, 2, 3), places=2, qualified=()
     )
 
 
@@ -366,4 +366,32 @@ def test_unbreakable_scoring_tie_returns_true_tie_and_never_picks_randomly():
 
     result = select_finalists(ballots, scores)
 
-    assert result == TrueTie(stage="scoring", slots=(2, 3))
+    assert result == TrueTie(
+        stage="scoring", slots=(2, 3), places=1, qualified=(1,)
+    )
+
+
+def test_asymmetric_scoring_tie_names_the_entry_that_already_qualified():
+    """Three entries tie for first on 13 points. Head-to-head gives slot 3 its
+    finalist place outright, but slots 2 and 4 cannot be separated for the
+    remaining place. The host must be told that slot 3 is already in and that
+    the draw fills exactly one place — otherwise slot 3 vanishes from a result
+    it earned."""
+    roster = [
+        Entry(slot=1, baker="Olivia", bread_name="Nutella Swirl"),
+        Entry(slot=2, baker="Sai", bread_name="Espresso Walnut"),
+        Entry(slot=3, baker="Alex", bread_name="Chocolate Chip"),
+        Entry(slot=4, baker="Priya", bread_name="Brown Butter"),
+    ]
+    ballots = [
+        {1: 5, 2: 4, 3: 4, 4: 4},
+        {1: 0, 2: 3, 3: 5, 4: 0},
+        {1: 3, 2: 1, 3: 4, 4: 4},
+        {1: 4, 2: 5, 3: 0, 4: 5},
+    ]
+    scores = score_round(ballots, roster)
+    assert [row.total_score for row in scores] == [13, 13, 13, 12]
+
+    assert select_finalists(ballots, scores) == TrueTie(
+        stage="scoring", slots=(2, 4), places=1, qualified=(3,)
+    )
