@@ -27,26 +27,34 @@
 
 ## File Structure
 
+**All new work lives in a new `2026/` directory. Nothing from 2025 is moved, renamed, or edited.** `MultiCategorySTARVotingSystem.ipynb` stays exactly where it is at the repo root.
+
 | File | Responsibility |
 |---|---|
-| `star_core.py` | Election rules and data loading. Pure functions, stdlib only. |
-| `test_star_core.py` | pytest suite including the 2025 regression test. |
-| `roster.csv` | Host-edited slot → baker mapping. The only file that changes during the party. |
-| `BananaBreadOff2026.ipynb` | Colab notebook: load, run, chart, reveal. Presentation only. |
-| `archive/MultiCategorySTARVotingSystem.ipynb` | 2025 notebook, moved for reference. |
-| `README.md` | Runbook for party night. |
+| `2026/star_core.py` | Election rules and data loading. Pure functions, stdlib only. |
+| `2026/test_star_core.py` | pytest suite including the 2025 regression test. |
+| `2026/roster.csv` | Host-edited slot → baker mapping. The only file that changes during the party. |
+| `2026/BananaBreadOff2026.ipynb` | Colab notebook: load, run, chart, reveal. Presentation only. |
+| `2026/requirements-dev.txt` | pytest + hypothesis. |
+| `2026/README.md` | Party-night runbook. |
+| `README.md` | Repo root: two added lines indexing 2025 and 2026. |
+| `MultiCategorySTARVotingSystem.ipynb` | **2025. Untouched.** |
 
 `star_core.py` is one file rather than a package because the whole election is ~250 lines and every function operates on the same two data shapes. Splitting it would separate things that change together.
+
+`2026/` contains no `__init__.py`, so pytest's default import mode puts that directory on `sys.path` and `from star_core import ...` resolves when tests are run from the repo root.
 
 ---
 
 ## Task 1: Project scaffolding and roster loading
 
 **Files:**
-- Create: `star_core.py`
-- Create: `test_star_core.py`
-- Create: `roster.csv`
-- Create: `requirements-dev.txt`
+- Create: `2026/star_core.py`
+- Create: `2026/test_star_core.py`
+- Create: `2026/roster.csv`
+- Create: `2026/requirements-dev.txt`
+
+Create the directory first: `mkdir -p 2026`. Do not add an `__init__.py`.
 
 **Interfaces:**
 - Consumes: nothing (first task)
@@ -54,18 +62,18 @@
 
 - [ ] **Step 1: Create the dev dependency file**
 
-Write `requirements-dev.txt`:
+Write `2026/requirements-dev.txt`:
 
 ```
 pytest>=8.0
 hypothesis>=6.100
 ```
 
-Install with `pip install -r requirements-dev.txt`.
+Install with `pip install -r 2026/requirements-dev.txt`.
 
 - [ ] **Step 2: Write the failing tests**
 
-Write `test_star_core.py`:
+Write `2026/test_star_core.py`:
 
 ```python
 import pytest
@@ -131,12 +139,12 @@ def test_load_roster_rejects_missing_column(tmp_path):
 
 - [ ] **Step 3: Run the tests to verify they fail**
 
-Run: `pytest test_star_core.py -v`
+Run: `pytest 2026/test_star_core.py -v`
 Expected: FAIL with `ModuleNotFoundError: No module named 'star_core'`
 
 - [ ] **Step 4: Write the implementation**
 
-Write `star_core.py`:
+Write `2026/star_core.py`:
 
 ```python
 """STAR voting for the Banana Bread Off.
@@ -218,12 +226,12 @@ def load_roster(path) -> list[Entry]:
 
 - [ ] **Step 5: Run the tests to verify they pass**
 
-Run: `pytest test_star_core.py -v`
+Run: `pytest 2026/test_star_core.py -v`
 Expected: 5 passed
 
 - [ ] **Step 6: Create the starter roster**
 
-Write `roster.csv`. These are placeholder rows the host replaces on the night:
+Write `2026/roster.csv`. These are placeholder rows the host replaces on the night:
 
 ```csv
 slot,baker,bread_name
@@ -234,7 +242,7 @@ slot,baker,bread_name
 - [ ] **Step 7: Commit**
 
 ```bash
-git add star_core.py test_star_core.py roster.csv requirements-dev.txt
+git add 2026/star_core.py 2026/test_star_core.py 2026/roster.csv 2026/requirements-dev.txt
 git commit -m "feat: roster loading with fail-loud validation"
 ```
 
@@ -243,8 +251,8 @@ git commit -m "feat: roster loading with fail-loud validation"
 ## Task 2: Form response parsing
 
 **Files:**
-- Modify: `star_core.py` (append `FormResponses`, `load_ballots`)
-- Modify: `test_star_core.py` (append tests)
+- Modify: `2026/star_core.py` (append `FormResponses`, `load_ballots`)
+- Modify: `2026/test_star_core.py` (append tests)
 
 **Interfaces:**
 - Consumes: `ElectionError`, `ENTRY_COLUMN`, `MIN_SCORE`, `MAX_SCORE` from Task 1.
@@ -340,7 +348,7 @@ def test_load_ballots_rejects_export_with_no_entry_columns(tmp_path):
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `pytest test_star_core.py -v`
+Run: `pytest 2026/test_star_core.py -v`
 Expected: FAIL with `ImportError: cannot import name 'FormResponses' from 'star_core'`
 
 - [ ] **Step 3: Write the implementation**
@@ -412,13 +420,13 @@ def load_ballots(path) -> FormResponses:
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run: `pytest test_star_core.py -v`
+Run: `pytest 2026/test_star_core.py -v`
 Expected: 12 passed
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add star_core.py test_star_core.py
+git add 2026/star_core.py 2026/test_star_core.py
 git commit -m "feat: parse form responses by slot number, not baker name"
 ```
 
@@ -427,8 +435,8 @@ git commit -m "feat: parse form responses by slot number, not baker name"
 ## Task 3: Roster join, zero-filling, and the 2025 regression test
 
 **Files:**
-- Modify: `star_core.py`
-- Modify: `test_star_core.py`
+- Modify: `2026/star_core.py`
+- Modify: `2026/test_star_core.py`
 
 **Interfaces:**
 - Consumes: `Entry`, `FormResponses`, `Ballot`, `ElectionError`.
@@ -526,7 +534,7 @@ def test_validate_rejects_fewer_than_two_entries():
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `pytest test_star_core.py -v`
+Run: `pytest 2026/test_star_core.py -v`
 Expected: FAIL with `ImportError: cannot import name 'prepare_ballots' from 'star_core'`
 
 - [ ] **Step 3: Write the implementation**
@@ -588,13 +596,13 @@ def tasting_counts(
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run: `pytest test_star_core.py -v`
+Run: `pytest 2026/test_star_core.py -v`
 Expected: 19 passed
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add star_core.py test_star_core.py
+git add 2026/star_core.py 2026/test_star_core.py
 git commit -m "feat: roster join with 2025 late-arrival regression test"
 ```
 
@@ -603,8 +611,8 @@ git commit -m "feat: roster join with 2025 late-arrival regression test"
 ## Task 4: Scoring round
 
 **Files:**
-- Modify: `star_core.py`
-- Modify: `test_star_core.py`
+- Modify: `2026/star_core.py`
+- Modify: `2026/test_star_core.py`
 
 **Interfaces:**
 - Consumes: `Entry`, `Ballot`.
@@ -663,7 +671,7 @@ def test_score_round_counts_a_zero_filled_blank_against_the_entry():
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `pytest test_star_core.py -v`
+Run: `pytest 2026/test_star_core.py -v`
 Expected: FAIL with `ImportError: cannot import name 'ScoreRow' from 'star_core'`
 
 - [ ] **Step 3: Write the implementation**
@@ -698,13 +706,13 @@ def score_round(ballots: list[Ballot], entries: list[Entry]) -> list[ScoreRow]:
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run: `pytest test_star_core.py -v`
+Run: `pytest 2026/test_star_core.py -v`
 Expected: 23 passed
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add star_core.py test_star_core.py
+git add 2026/star_core.py 2026/test_star_core.py
 git commit -m "feat: scoring round sums scores, highest first"
 ```
 
@@ -713,8 +721,8 @@ git commit -m "feat: scoring round sums scores, highest first"
 ## Task 5: Head-to-head comparison and finalist selection
 
 **Files:**
-- Modify: `star_core.py`
-- Modify: `test_star_core.py`
+- Modify: `2026/star_core.py`
+- Modify: `2026/test_star_core.py`
 
 **Interfaces:**
 - Consumes: `Ballot`, `ScoreRow`.
@@ -822,7 +830,7 @@ def test_unbreakable_scoring_tie_returns_true_tie_and_never_picks_randomly():
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `pytest test_star_core.py -v`
+Run: `pytest 2026/test_star_core.py -v`
 Expected: FAIL with `ImportError: cannot import name 'Finalists' from 'star_core'`
 
 - [ ] **Step 3: Write the implementation**
@@ -935,13 +943,13 @@ def select_finalists(
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run: `pytest test_star_core.py -v`
+Run: `pytest 2026/test_star_core.py -v`
 Expected: 30 passed
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add star_core.py test_star_core.py
+git add 2026/star_core.py 2026/test_star_core.py
 git commit -m "feat: finalist selection with Equal Vote Coalition tie-breaks"
 ```
 
@@ -950,8 +958,8 @@ git commit -m "feat: finalist selection with Equal Vote Coalition tie-breaks"
 ## Task 6: Automatic runoff and full election
 
 **Files:**
-- Modify: `star_core.py`
-- Modify: `test_star_core.py`
+- Modify: `2026/star_core.py`
+- Modify: `2026/test_star_core.py`
 
 **Interfaces:**
 - Consumes: everything from Tasks 1–5.
@@ -1119,7 +1127,7 @@ def test_runoff_winner_is_always_one_of_the_two_finalists(rows):
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `pytest test_star_core.py -v`
+Run: `pytest 2026/test_star_core.py -v`
 Expected: FAIL with `ImportError: cannot import name 'RunoffResult' from 'star_core'`
 
 - [ ] **Step 3: Write the implementation**
@@ -1210,39 +1218,34 @@ def run_election(
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
-Run: `pytest test_star_core.py -v`
+Run: `pytest 2026/test_star_core.py -v`
 Expected: 39 passed
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add star_core.py test_star_core.py
+git add 2026/star_core.py 2026/test_star_core.py
 git commit -m "feat: automatic runoff and complete election"
 ```
 
 ---
 
-## Task 7: Notebook, archive, and runbook
+## Task 7: Notebook and runbook
 
 **Files:**
-- Create: `BananaBreadOff2026.ipynb`
-- Create: `archive/` (move `MultiCategorySTARVotingSystem.ipynb` into it)
-- Modify: `README.md`
+- Create: `2026/BananaBreadOff2026.ipynb`
+- Create: `2026/README.md`
+- Modify: `README.md` (repo root — add two index lines only)
 
 **Interfaces:**
 - Consumes: `load_roster`, `load_ballots`, `run_election`, `tasting_counts`, `ElectionResult`, `TrueTie` from `star_core`.
 - Produces: nothing consumed by other tasks. This is the presentation layer.
 
-- [ ] **Step 1: Archive the 2025 notebook**
+**Do not move, rename, or edit `MultiCategorySTARVotingSystem.ipynb`.** The 2025 notebook stays at the repo root exactly as it is.
 
-```bash
-mkdir -p archive
-git mv MultiCategorySTARVotingSystem.ipynb archive/MultiCategorySTARVotingSystem.ipynb
-```
+- [ ] **Step 1: Create the notebook**
 
-- [ ] **Step 2: Create the notebook**
-
-Create `BananaBreadOff2026.ipynb` with these cells. Keep it thin — all rules live in `star_core.py`.
+Create `2026/BananaBreadOff2026.ipynb` with these cells. Keep it thin — all rules live in `star_core.py`.
 
 Cell 1 (markdown):
 
@@ -1263,7 +1266,7 @@ import os
 
 if not os.path.exists("star_core.py"):
     !git clone --quiet https://github.com/ToyosiAbu/VotingSystems.git
-    %cd VotingSystems
+    %cd VotingSystems/2026
 
 import star_core
 ```
@@ -1349,19 +1352,19 @@ if isinstance(result, ElectionResult):
     plt.show()
 ```
 
-- [ ] **Step 3: Verify the notebook runs end to end**
+- [ ] **Step 2: Verify the notebook runs end to end**
 
-Create a throwaway `responses.csv` matching the starter `roster.csv`, then run all cells:
+Create a throwaway `2026/responses.csv` matching the starter `2026/roster.csv`, then run all cells:
 
 ```bash
-printf 'Timestamp,Entry 1,Entry 2,Entry 3\n2026-08-01 19:05:00,5,3,\n2026-08-01 20:11:00,4,2,\n' > responses.csv
+printf 'Timestamp,Entry 1,Entry 2,Entry 3\n2026-08-01 19:05:00,5,3,\n2026-08-01 20:11:00,4,2,\n' > 2026/responses.csv
 ```
 
-Expected: prints a scoring round, a runoff, a winner, and draws two charts without error. Delete `responses.csv` afterwards.
+Expected: the scoring round shows slot 1 on 9 points and slot 2 on 5, the runoff goes 2–0 to slot 1, `Example Baker` wins, slot 3 is reported unused, and two charts draw without error. Delete `2026/responses.csv` afterwards — it must not be committed.
 
-- [ ] **Step 4: Rewrite the README**
+- [ ] **Step 3: Write the 2026 runbook**
 
-Replace `README.md`:
+Create `2026/README.md`:
 
 ```markdown
 # The Banana Bread Off
@@ -1405,28 +1408,51 @@ it is intended.
 
 ## Development
 
+From the repo root:
+
 ```bash
-pip install -r requirements-dev.txt
-pytest test_star_core.py -v
+pip install -r 2026/requirements-dev.txt
+pytest 2026/test_star_core.py -v
 ```
 
 `star_core.py` is stdlib-only and holds every voting rule. The notebook is
 presentation only.
 
-Design: `docs/superpowers/specs/2026-07-27-banana-bread-star-voting-design.md`
-Previous year: `archive/MultiCategorySTARVotingSystem.ipynb`
+Design: `../docs/superpowers/specs/2026-07-27-banana-bread-star-voting-design.md`
 ```
 
-- [ ] **Step 5: Run the full suite one last time**
+- [ ] **Step 4: Add two index lines to the root README**
 
-Run: `pytest test_star_core.py -v`
-Expected: 39 passed
+Append to the existing `README.md` at the repo root. Do not remove or reword the
+two lines already there:
 
-- [ ] **Step 6: Commit**
+```markdown
+
+## Projects
+
+- [2026 Banana Bread Off](2026/) — STAR voting, roster decoupled from the ballot
+- [2025 Multi-Category STAR](MultiCategorySTARVotingSystem.ipynb) — first version
+```
+
+- [ ] **Step 5: Confirm 2025 is untouched**
 
 ```bash
-git add BananaBreadOff2026.ipynb README.md archive/
-git commit -m "feat: 2026 notebook, runbook, and 2025 archive"
+git status --short MultiCategorySTARVotingSystem.ipynb
+```
+
+Expected: no output. If the 2025 notebook appears as modified, deleted, or
+renamed, revert it before committing.
+
+- [ ] **Step 6: Run the full suite one last time**
+
+Run: `pytest 2026/test_star_core.py -v`
+Expected: 39 passed
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add 2026/BananaBreadOff2026.ipynb 2026/README.md README.md
+git commit -m "feat: 2026 notebook and party-night runbook"
 ```
 
 ---
