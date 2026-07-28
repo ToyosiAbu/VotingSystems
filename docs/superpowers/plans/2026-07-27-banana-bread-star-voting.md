@@ -820,8 +820,6 @@ def test_unbreakable_scoring_tie_returns_true_tie_and_never_picks_randomly():
     assert result == TrueTie(stage="scoring", slots=(2, 3))
 ```
 
-Note: the three-way-tie test above contains a scratch first assignment that must be deleted — keep only the second `ballots` binding. Clean it up before committing.
-
 - [ ] **Step 2: Run the tests to verify they fail**
 
 Run: `pytest test_star_core.py -v`
