@@ -813,15 +813,10 @@ def test_three_way_tie_no_ballot_can_separate_is_a_true_tie():
 
 
 def test_unbreakable_scoring_tie_returns_true_tie_and_never_picks_randomly():
-    """Two identical entries: equal totals, and every ballot scores them the
-    same, so head-to-head cannot separate them either."""
-    roster = [
-        Entry(slot=1, baker="Olivia", bread_name="Nutella Swirl"),
-        Entry(slot=2, baker="Sai", bread_name="Espresso Walnut"),
-        Entry(slot=3, baker="Alex", bread_name="Chocolate Chip"),
-    ]
+    """Slots 2 and 3 tie for second on 6 points each, and every ballot scores
+    them identically, so head-to-head cannot separate them either."""
     ballots = [{1: 5, 2: 3, 3: 3}, {1: 5, 2: 3, 3: 3}]
-    scores = score_round(ballots, roster)
+    scores = score_round(ballots, ROSTER_THREE)
 
     result = select_finalists(ballots, scores)
 
