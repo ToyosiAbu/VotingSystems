@@ -238,27 +238,45 @@ only and never affects the result.
 Pure functions over plain data. No printing, no plotting, no file I/O in the
 election path.
 
+**`star_core.py` depends on the standard library only.** A ballot is a `dict`
+mapping slot to score, which is the shape the runoff actually needs — it compares
+two entries *within a single ballot*. At roughly 15 ballots by 12 slots the whole
+dataset is ~180 cells, so pandas buys nothing in the election path and costs a
+dependency the tests would have to install. Pandas and matplotlib are used in the
+notebook for charting only.
+
 ```python
+Ballot = dict[int, int]                           # slot -> score
+
 Entry(slot: int, baker: str, bread_name: str)
-ScoreRow(slot: int, total_score: int, n_scored: int)
+FormResponses(slots: tuple[int, ...], ballots: tuple[Ballot, ...])
+ScoreRow(slot: int, total_score: int)
 HeadToHead(prefers_a: int, prefers_b: int, no_preference: int)
 Finalists(slot_a: int, slot_b: int)
 TrueTie(stage: str, slots: tuple[int, ...])       # stage: "scoring" | "runoff"
 RunoffResult(winner_slot, finalist_a, finalist_b,
              votes_a, votes_b, no_preference, decided_by)
 ElectionResult(scores, finalists, runoff, winner, unused_slots, n_ballots)
+ElectionError(Exception)                          # never auto-corrected
 
-load_ballots(responses_csv_path)      -> DataFrame[ballot_id, slot, score]
-load_roster(roster_csv_path)          -> list[Entry]
-score_round(ballots)                  -> list[ScoreRow]           # sorted desc
-head_to_head(ballots, slot_a, slot_b) -> HeadToHead
-select_finalists(ballots, scores)     -> Finalists | TrueTie
-runoff(ballots, slot_a, slot_b)       -> RunoffResult | TrueTie
-run_election(ballots, roster)         -> ElectionResult | TrueTie
+load_roster(path)                        -> list[Entry]
+load_ballots(path)                       -> FormResponses
+prepare_ballots(responses, entries)      -> list[Ballot]   # blanks -> 0
+score_round(ballots, entries)            -> list[ScoreRow]  # sorted desc
+head_to_head(ballots, slot_a, slot_b)    -> HeadToHead
+select_finalists(ballots, scores)        -> Finalists | TrueTie
+runoff(ballots, scores, slot_a, slot_b)  -> RunoffResult | TrueTie
+run_election(responses, roster)          -> ElectionResult | TrueTie
+
+tasting_counts(responses, entries)       -> dict[int, int]  # reporting only
 ```
 
-`n_scored` on `ScoreRow` is reporting only — it never influences ranking. It
-exists so the host can see how many guests actually tasted each loaf.
+**Tasting counts are derived from the raw responses, not from the election
+data.** Once blanks become zeros, a ballot can no longer distinguish "never
+tasted this loaf" from "tasted it and genuinely scored it 0" — the two are
+identical to the method by design. `tasting_counts` therefore reads
+`FormResponses` before zero-filling. It is reporting only and never influences
+ranking; it exists so the host can see how many guests actually tried each loaf.
 
 ### Validation: fail loudly
 
