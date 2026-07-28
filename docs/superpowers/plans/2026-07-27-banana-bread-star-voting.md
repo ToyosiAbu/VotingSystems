@@ -1270,7 +1270,7 @@ def run_election(
 - [ ] **Step 4: Run the tests to verify they pass**
 
 Run: `pytest 2026/test_star_core.py -v`
-Expected: 40 passed
+Expected: 42 passed
 
 - [ ] **Step 5: Commit**
 
@@ -1497,7 +1497,7 @@ renamed, revert it before committing.
 - [ ] **Step 6: Run the full suite one last time**
 
 Run: `pytest 2026/test_star_core.py -v`
-Expected: 40 passed
+Expected: 42 passed
 
 - [ ] **Step 7: Commit**
 
@@ -1514,6 +1514,6 @@ git commit -m "feat: 2026 notebook and party-night runbook"
 
 **Fixture arithmetic is verified.** Every score total, head-to-head split, and tie-break outcome asserted in this plan was computed and checked before writing, not reasoned about in prose. Two fixtures were wrong in the first draft and were replaced: a runoff test whose preference split was actually 1–1 (so it would have resolved by total score, not by preference), and a tie-for-second test whose two entries were in fact head-to-head unbreakable. If a test fails during implementation, suspect the implementation first — but re-check the arithmetic before changing an expectation.
 
-**Test count checkpoints.** 5 → 12 → 19 → 23 → 31 → 40. If a task's count does not match, a test was dropped or duplicated.
+**Test count checkpoints.** 5 → 12 → 19 → 23 → 31 → 42. If a task's count does not match, a test was dropped or duplicated.
 
 **Not covered, by design.** Deduplication of repeat submissions (accepted risk, spec §Voter identity), making late entries competitive (explicit non-goal), and any multi-category award (removed from 2025).
