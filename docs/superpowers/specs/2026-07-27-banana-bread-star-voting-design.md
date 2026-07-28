@@ -85,6 +85,15 @@ A true tie **returns a `TrueTie` value; the code never calls `random.choice`.**
 The host draws lots physically. This keeps the result auditable and makes a
 better party moment than a computer deciding silently.
 
+`TrueTie` must say what the host is actually drawing for. `slots` are the
+contested entries, `places` is how many positions the draw fills, and
+`qualified` names any entry that already won its place outright and is not in
+the draw. All three are needed because a scoring-round tie can be asymmetric:
+with three entries tied on total score, head-to-head can award one finalist
+place cleanly and still leave the second contested. Reporting only the
+contested pair would silently drop the entry that earned its place, and would
+be indistinguishable from a draw for two places among three entries.
+
 Ties are materially likely at this scale — roughly 15 ballots, 6–8 entries, a
 0–5 scale — so this path must be correct and tested, not incidental.
 
@@ -253,7 +262,7 @@ FormResponses(slots: tuple[int, ...], ballots: tuple[Ballot, ...])
 ScoreRow(slot: int, total_score: int)
 HeadToHead(prefers_a: int, prefers_b: int, no_preference: int)
 Finalists(slot_a: int, slot_b: int)
-TrueTie(stage: str, slots: tuple[int, ...])       # stage: "scoring" | "runoff"
+TrueTie(stage, slots, places=1, qualified=())      # stage: "scoring" | "runoff"
 RunoffResult(winner_slot, finalist_a, finalist_b,
              votes_a, votes_b, no_preference, decided_by)
 ElectionResult(scores, finalists, runoff, winner, unused_slots, n_ballots)

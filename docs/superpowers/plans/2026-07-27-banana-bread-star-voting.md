@@ -819,7 +819,33 @@ def test_three_way_tie_no_ballot_can_separate_is_a_true_tie():
     assert {row.total_score for row in scores} == {12}
 
     assert select_finalists(ballots, scores) == TrueTie(
-        stage="scoring", slots=(1, 2, 3)
+        stage="scoring", slots=(1, 2, 3), places=2, qualified=()
+    )
+
+
+def test_asymmetric_scoring_tie_names_the_entry_that_already_qualified():
+    """Three entries tie for first on 13 points. Head-to-head gives slot 3 its
+    finalist place outright, but slots 2 and 4 cannot be separated for the
+    remaining place. The host must be told that slot 3 is already in and that
+    the draw fills exactly one place — otherwise slot 3 vanishes from a result
+    it earned."""
+    roster = [
+        Entry(slot=1, baker="Olivia", bread_name="Nutella Swirl"),
+        Entry(slot=2, baker="Sai", bread_name="Espresso Walnut"),
+        Entry(slot=3, baker="Alex", bread_name="Chocolate Chip"),
+        Entry(slot=4, baker="Priya", bread_name="Brown Butter"),
+    ]
+    ballots = [
+        {1: 5, 2: 4, 3: 4, 4: 4},
+        {1: 0, 2: 3, 3: 5, 4: 0},
+        {1: 3, 2: 1, 3: 4, 4: 4},
+        {1: 4, 2: 5, 3: 0, 4: 5},
+    ]
+    scores = score_round(ballots, roster)
+    assert [row.total_score for row in scores] == [13, 13, 13, 12]
+
+    assert select_finalists(ballots, scores) == TrueTie(
+        stage="scoring", slots=(2, 4), places=1, qualified=(3,)
     )
 
 
@@ -831,7 +857,9 @@ def test_unbreakable_scoring_tie_returns_true_tie_and_never_picks_randomly():
 
     result = select_finalists(ballots, scores)
 
-    assert result == TrueTie(stage="scoring", slots=(2, 3))
+    assert result == TrueTie(
+        stage="scoring", slots=(2, 3), places=1, qualified=(1,)
+    )
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -869,10 +897,17 @@ class TrueTie:
 
     Deliberately not resolved in code: an automatic random pick would be
     unauditable, and drawing lots is a better party moment.
+
+    `slots` are the contested entries to draw between. `places` is how many
+    positions the draw fills. `qualified` names entries that already secured a
+    place outright and are NOT part of the draw — without it an asymmetric tie
+    would silently lose the entry that won its place.
     """
 
     stage: str  # "scoring" or "runoff"
     slots: tuple[int, ...]
+    places: int = 1
+    qualified: tuple[int, ...] = ()
 
 
 def head_to_head(ballots: list[Ballot], slot_a: int, slot_b: int) -> HeadToHead:
@@ -911,9 +946,13 @@ def _break_scoring_tie(
 
     if needed < len(ranked) and wins[ranked[needed - 1]] == wins[ranked[needed]]:
         cutoff = wins[ranked[needed - 1]]
+        qualified = tuple(slot for slot in ranked if wins[slot] > cutoff)
+        contested = tuple(sorted(slot for slot in ranked if wins[slot] == cutoff))
         return TrueTie(
             stage="scoring",
-            slots=tuple(slot for slot in ranked if wins[slot] == cutoff),
+            slots=contested,
+            places=needed - len(qualified),
+            qualified=qualified,
         )
     return ranked[:needed]
 
@@ -943,14 +982,20 @@ def select_finalists(
 
     chosen = _break_scoring_tie(ballots, tied_second, needed=1)
     if isinstance(chosen, TrueTie):
-        return chosen
+        # _break_scoring_tie never saw the outright first place, so add it.
+        return TrueTie(
+            stage=chosen.stage,
+            slots=chosen.slots,
+            places=chosen.places,
+            qualified=(scores[0].slot,) + chosen.qualified,
+        )
     return Finalists(slot_a=scores[0].slot, slot_b=chosen[0])
 ```
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
 Run: `pytest 2026/test_star_core.py -v`
-Expected: 30 passed
+Expected: 31 passed
 
 - [ ] **Step 5: Commit**
 
@@ -1225,7 +1270,7 @@ def run_election(
 - [ ] **Step 4: Run the tests to verify they pass**
 
 Run: `pytest 2026/test_star_core.py -v`
-Expected: 39 passed
+Expected: 40 passed
 
 - [ ] **Step 5: Commit**
 
@@ -1452,7 +1497,7 @@ renamed, revert it before committing.
 - [ ] **Step 6: Run the full suite one last time**
 
 Run: `pytest 2026/test_star_core.py -v`
-Expected: 39 passed
+Expected: 40 passed
 
 - [ ] **Step 7: Commit**
 
@@ -1469,6 +1514,6 @@ git commit -m "feat: 2026 notebook and party-night runbook"
 
 **Fixture arithmetic is verified.** Every score total, head-to-head split, and tie-break outcome asserted in this plan was computed and checked before writing, not reasoned about in prose. Two fixtures were wrong in the first draft and were replaced: a runoff test whose preference split was actually 1–1 (so it would have resolved by total score, not by preference), and a tie-for-second test whose two entries were in fact head-to-head unbreakable. If a test fails during implementation, suspect the implementation first — but re-check the arithmetic before changing an expectation.
 
-**Test count checkpoints.** 5 → 12 → 19 → 23 → 30 → 39. If a task's count does not match, a test was dropped or duplicated.
+**Test count checkpoints.** 5 → 12 → 19 → 23 → 31 → 40. If a task's count does not match, a test was dropped or duplicated.
 
 **Not covered, by design.** Deduplication of repeat submissions (accepted risk, spec §Voter identity), making late entries competitive (explicit non-goal), and any multi-category award (removed from 2025).
