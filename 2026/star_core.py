@@ -58,7 +58,9 @@ class FormResponses:
 
 def load_roster(path) -> list[Entry]:
     """Read roster.csv. Slots listed here compete; everything else is unused."""
-    with open(path, newline="", encoding="utf-8") as handle:
+    # utf-8-sig: a roster saved from Excel or Numbers carries a BOM, which would
+    # otherwise make the first header read '﻿slot' and the column look missing.
+    with open(path, newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         missing = {"slot", "baker", "bread_name"} - set(reader.fieldnames or [])
         if missing:
@@ -95,7 +97,7 @@ def load_ballots(path) -> FormResponses:
     Blank cells are omitted rather than zero-filled, so tasting counts can be
     derived later. The election itself treats them as zeros.
     """
-    with open(path, newline="", encoding="utf-8") as handle:
+    with open(path, newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
         columns: dict[str, int] = {}
         for name in reader.fieldnames or []:
@@ -106,6 +108,18 @@ def load_ballots(path) -> FormResponses:
             raise ElectionError(
                 "no 'Entry N' columns found in the responses export"
             )
+
+        # Two headers can mean one slot ('Entry 3' twice, or 'Entry 3' and
+        # 'Entry 03'). Keeping either one would silently discard a real score,
+        # so this is a hard error exactly like a duplicate roster slot.
+        first_header_for: dict[int, str] = {}
+        for name, slot in columns.items():
+            if slot in first_header_for:
+                raise ElectionError(
+                    f"columns {first_header_for[slot]!r} and {name!r} both "
+                    f"refer to the same slot {slot}"
+                )
+            first_header_for[slot] = name
 
         ballots: list[Ballot] = []
         for row_no, row in enumerate(reader, start=2):

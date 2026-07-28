@@ -160,6 +160,45 @@ def test_load_ballots_rejects_export_with_no_entry_columns(tmp_path):
         load_ballots(path)
 
 
+def test_load_roster_tolerates_a_utf8_bom(tmp_path):
+    """A roster saved from Excel or Numbers carries a BOM. Without utf-8-sig
+    the first header reads '﻿slot' and the loader claims the slot column
+    is missing while it is plainly there."""
+    path = write(
+        tmp_path / "roster.csv",
+        "﻿slot,baker,bread_name\n1,Olivia,Nutella Swirl\n",
+    )
+
+    assert load_roster(path) == [
+        Entry(slot=1, baker="Olivia", bread_name="Nutella Swirl")
+    ]
+
+
+def test_load_ballots_tolerates_a_utf8_bom(tmp_path):
+    path = write(
+        tmp_path / "responses.csv",
+        "﻿Entry 1,Entry 2\n5,3\n",
+    )
+
+    responses = load_ballots(path)
+
+    assert responses.slots == (1, 2)
+    assert responses.ballots == ({1: 5, 2: 3},)
+
+
+def test_load_ballots_rejects_two_columns_for_the_same_slot(tmp_path):
+    """'Entry 3' and 'Entry 03' both mean slot 3. Silently keeping one would
+    discard a real score, which is the failure mode this rewrite exists to
+    eliminate."""
+    path = write(
+        tmp_path / "responses.csv",
+        "Timestamp,Entry 3,Entry 03\n2026-08-01 19:05:00,5,1\n",
+    )
+
+    with pytest.raises(ElectionError, match="same slot 3"):
+        load_ballots(path)
+
+
 ROSTER_THREE = [
     Entry(slot=1, baker="Olivia", bread_name="Nutella Swirl"),
     Entry(slot=2, baker="Sai", bread_name="Espresso Walnut"),
