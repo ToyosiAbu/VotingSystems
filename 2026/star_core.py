@@ -5,7 +5,7 @@ and the Equal Vote Coalition: scores are summed (never averaged), the two
 highest totals are the finalists, and each ballot's full vote goes to whichever
 finalist it scored higher.
 
-A blank is a zero, not an abstention. Competitor identity lives in roster.csv
+A blank is a zero, not an abstention. Competitor identity lives in the roster
 and never appears in the form, so a roster change cannot move a form column.
 
 Standard library only, so the rules can be tested without pandas or a notebook.
@@ -22,7 +22,7 @@ MAX_SCORE = 5
 
 #: The only pattern used to find slot columns in the form export. Baker names
 #: never appear in a column header, which is what made the 2025 parser fragile.
-ENTRY_COLUMN = re.compile(r"^Entry (\d+)$")
+BREAD_COLUMN = re.compile(r"^Banana Bread (\d+)$")
 
 
 class ElectionError(Exception):
@@ -49,8 +49,8 @@ Ballot = dict[int, int]
 
 @dataclass(frozen=True)
 class FormResponses:
-    """The form export. `slots` is every 'Entry N' column that exists on the
-    form, whether or not a bread was ever assigned to it."""
+    """The form export. `slots` is every 'Banana Bread N' column that exists on
+    the form, whether or not a bread was ever assigned to it."""
 
     slots: tuple[int, ...]
     ballots: tuple[Ballot, ...]
@@ -101,18 +101,19 @@ def load_ballots(path) -> FormResponses:
         reader = csv.DictReader(handle)
 
         # Two header *positions* can claim one slot — either two distinct
-        # spellings ('Entry 3' and 'Entry 03') or two byte-identical headers
-        # ('Entry 3' twice). The identical case must be checked against
-        # reader.fieldnames (a list, so duplicates survive) rather than a
-        # name-keyed dict: csv.DictReader collapses identical header keys
-        # when building each row, so a dict built from fieldnames would only
-        # ever see one 'Entry 3' and silently keep just its last score.
+        # spellings ('Banana Bread 3' and 'Banana Bread 03') or two
+        # byte-identical headers ('Banana Bread 3' twice). The identical case
+        # must be checked against reader.fieldnames (a list, so duplicates
+        # survive) rather than a name-keyed dict: csv.DictReader collapses
+        # identical header keys when building each row, so a dict built from
+        # fieldnames would only ever see one 'Banana Bread 3' and silently
+        # keep just its last score.
         # Either way a real score would be discarded, so this is a hard
         # error, raised before any data row is read, exactly like a
         # duplicate roster slot.
         first_header_for: dict[int, str] = {}
         for name in reader.fieldnames or []:
-            match = ENTRY_COLUMN.match(name.strip())
+            match = BREAD_COLUMN.match(name.strip())
             if not match:
                 continue
             slot = int(match.group(1))
@@ -134,7 +135,7 @@ def load_ballots(path) -> FormResponses:
         }
         if not columns:
             raise ElectionError(
-                "no 'Entry N' columns found in the responses export"
+                "no 'Banana Bread N' columns found in the responses export"
             )
 
         ballots: list[Ballot] = []
@@ -176,7 +177,7 @@ def validate_roster_against_form(
     if missing:
         raise ElectionError(
             f"roster lists slot(s) {missing} but the form has no matching "
-            "'Entry N' column — the form was under-provisioned"
+            "'Banana Bread N' column — the form was under-provisioned"
         )
 
 

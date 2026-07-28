@@ -82,10 +82,10 @@ def test_load_roster_rejects_missing_column(tmp_path):
         load_roster(path)
 
 
-def test_load_ballots_finds_entry_columns_and_omits_blanks(tmp_path):
+def test_load_ballots_finds_bread_columns_and_omits_blanks(tmp_path):
     path = write(
         tmp_path / "responses.csv",
-        "Timestamp,Entry 1,Entry 2,Entry 3\n"
+        "Timestamp,Banana Bread 1,Banana Bread 2,Banana Bread 3\n"
         "2026-08-01 19:05:00,5,,3\n"
         "2026-08-01 20:11:00,2,4,1\n",
     )
@@ -102,7 +102,7 @@ def test_load_ballots_keeps_an_explicit_zero_distinct_from_a_blank(tmp_path):
     tasting for reporting."""
     path = write(
         tmp_path / "responses.csv",
-        "Timestamp,Entry 1,Entry 2\n"
+        "Timestamp,Banana Bread 1,Banana Bread 2\n"
         "2026-08-01 19:05:00,0,\n",
     )
 
@@ -111,10 +111,10 @@ def test_load_ballots_keeps_an_explicit_zero_distinct_from_a_blank(tmp_path):
     assert responses.ballots == ({1: 0},)
 
 
-def test_load_ballots_ignores_non_entry_columns(tmp_path):
+def test_load_ballots_ignores_non_bread_columns(tmp_path):
     path = write(
         tmp_path / "responses.csv",
-        "Timestamp,Entry 1,Any comments?\n"
+        "Timestamp,Banana Bread 1,Any comments?\n"
         "2026-08-01 19:05:00,4,lovely\n",
     )
 
@@ -127,7 +127,7 @@ def test_load_ballots_ignores_non_entry_columns(tmp_path):
 def test_load_ballots_keeps_an_all_blank_row_as_a_ballot(tmp_path):
     path = write(
         tmp_path / "responses.csv",
-        "Timestamp,Entry 1,Entry 2\n2026-08-01 19:05:00,,\n",
+        "Timestamp,Banana Bread 1,Banana Bread 2\n2026-08-01 19:05:00,,\n",
     )
 
     assert load_ballots(path).ballots == ({},)
@@ -136,27 +136,27 @@ def test_load_ballots_keeps_an_all_blank_row_as_a_ballot(tmp_path):
 def test_load_ballots_rejects_score_above_max(tmp_path):
     path = write(
         tmp_path / "responses.csv",
-        "Timestamp,Entry 1\n2026-08-01 19:05:00,7\n",
+        "Timestamp,Banana Bread 1\n2026-08-01 19:05:00,7\n",
     )
 
-    with pytest.raises(ElectionError, match="row 2.*Entry 1.*outside 0-5"):
+    with pytest.raises(ElectionError, match="row 2.*Banana Bread 1.*outside 0-5"):
         load_ballots(path)
 
 
 def test_load_ballots_rejects_non_numeric_score(tmp_path):
     path = write(
         tmp_path / "responses.csv",
-        "Timestamp,Entry 1\n2026-08-01 19:05:00,delicious\n",
+        "Timestamp,Banana Bread 1\n2026-08-01 19:05:00,delicious\n",
     )
 
     with pytest.raises(ElectionError, match="not a whole number"):
         load_ballots(path)
 
 
-def test_load_ballots_rejects_export_with_no_entry_columns(tmp_path):
+def test_load_ballots_rejects_export_with_no_bread_columns(tmp_path):
     path = write(tmp_path / "responses.csv", "Timestamp,Name\n2026-08-01,Ana\n")
 
-    with pytest.raises(ElectionError, match="no 'Entry N' columns"):
+    with pytest.raises(ElectionError, match="no 'Banana Bread N' columns"):
         load_ballots(path)
 
 
@@ -177,7 +177,7 @@ def test_load_roster_tolerates_a_utf8_bom(tmp_path):
 def test_load_ballots_tolerates_a_utf8_bom(tmp_path):
     path = write(
         tmp_path / "responses.csv",
-        "﻿Entry 1,Entry 2\n5,3\n",
+        "﻿Banana Bread 1,Banana Bread 2\n5,3\n",
     )
 
     responses = load_ballots(path)
@@ -187,12 +187,12 @@ def test_load_ballots_tolerates_a_utf8_bom(tmp_path):
 
 
 def test_load_ballots_rejects_two_columns_for_the_same_slot(tmp_path):
-    """'Entry 3' and 'Entry 03' both mean slot 3. Silently keeping one would
-    discard a real score, which is the failure mode this rewrite exists to
-    eliminate."""
+    """'Banana Bread 3' and 'Banana Bread 03' both mean slot 3. Silently
+    keeping one would discard a real score, which is the failure mode this
+    rewrite exists to eliminate."""
     path = write(
         tmp_path / "responses.csv",
-        "Timestamp,Entry 3,Entry 03\n2026-08-01 19:05:00,5,1\n",
+        "Timestamp,Banana Bread 3,Banana Bread 03\n2026-08-01 19:05:00,5,1\n",
     )
 
     with pytest.raises(ElectionError, match="same slot 3"):
@@ -209,7 +209,7 @@ def test_load_ballots_rejects_two_identically_named_columns(tmp_path):
     """
     path = write(
         tmp_path / "responses.csv",
-        "Timestamp,Entry 3,Entry 3\n2026-08-01 19:05:00,5,1\n",
+        "Timestamp,Banana Bread 3,Banana Bread 3\n2026-08-01 19:05:00,5,1\n",
     )
 
     with pytest.raises(ElectionError, match="same slot 3"):
