@@ -485,27 +485,38 @@ def test_unused_slots_reports_form_slots_nobody_baked_for():
 def test_late_entry_scores_are_never_misattributed():
     """2025 regression.
 
-    Alex arrived late and became slot 3. Early ballots have no data for slot 3;
-    later ballots do. In 2025 the form was edited at this moment, columns
-    shifted, and Alex's and Olivia's scores had to be swapped by hand for rows
-    0-5. Here the form never changes, so every score must stay on the slot it
-    was cast against, and slot 3 must read zero on the early ballots.
+    Alex arrived late and took slot 3 — a card in the middle of the table, not
+    the last one. Early ballots therefore have a GAP at slot 3 while still
+    carrying a score for slot 4. In 2025 the form was edited at this moment,
+    columns shifted, and two bakers' scores had to be swapped by hand for rows
+    0-5.
+
+    The gap is what gives this test its teeth: a positional join that zipped
+    slot numbers against ballot values in order would slide slot 4's score onto
+    slot 3 and leave slot 4 empty. Every score must stay on the slot it was cast
+    against, and slot 3 must read zero on the early ballots.
     """
+    roster = [
+        Entry(slot=1, baker="Olivia", bread_name="Nutella Swirl"),
+        Entry(slot=2, baker="Sai", bread_name="Espresso Walnut"),
+        Entry(slot=3, baker="Alex", bread_name="Chocolate Chip"),
+        Entry(slot=4, baker="Priya", bread_name="Brown Butter"),
+    ]
     responses = FormResponses(
-        slots=(1, 2, 3),
+        slots=(1, 2, 3, 4),
         ballots=(
-            {1: 5, 2: 1},          # 19:05, before Alex arrived
-            {1: 4, 2: 2},          # 19:40, before Alex arrived
-            {1: 3, 2: 3, 3: 5},    # 20:50, after Alex arrived
+            {1: 5, 2: 1, 4: 3},          # 19:05, before Alex arrived
+            {1: 4, 2: 2, 4: 2},          # 19:40, before Alex arrived
+            {1: 3, 2: 3, 3: 5, 4: 1},    # 20:50, after Alex arrived
         ),
     )
 
-    prepared = prepare_ballots(responses, ROSTER_THREE)
+    prepared = prepare_ballots(responses, roster)
 
     assert prepared == [
-        {1: 5, 2: 1, 3: 0},
-        {1: 4, 2: 2, 3: 0},
-        {1: 3, 2: 3, 3: 5},
+        {1: 5, 2: 1, 3: 0, 4: 3},
+        {1: 4, 2: 2, 3: 0, 4: 2},
+        {1: 3, 2: 3, 3: 5, 4: 1},
     ]
 
 
