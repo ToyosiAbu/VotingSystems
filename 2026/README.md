@@ -20,8 +20,31 @@ score 0–5, blank counts as zero, voting closes when the party does.
 `roster.csv`. Nothing else. A baker withdraws → remove their line, or leave it
 and let the loaf compete. Both are safe.
 
-**After.** Download the responses CSV → run `BananaBreadOff2026.ipynb` → charts
-and the name reveal.
+**After.** Download the responses CSV from Google Forms → open
+`BananaBreadOff2026.ipynb` in Colab → **upload both CSVs** → run all cells →
+charts and the name reveal.
+
+### Getting your files into Colab
+
+The notebook clones this repo, so it starts out looking at the *placeholder*
+`roster.csv` committed here (Example Baker / Example Loaf). You must upload your
+own files or you will crown an example loaf.
+
+1. In Colab, open the **file browser** in the left sidebar (the folder icon).
+2. Click **Upload to session storage** and pick two files:
+   - your real `roster.csv` (the one you edited all night)
+   - the Forms export, renamed to exactly `responses.csv`
+3. Both land in `/content/`, which is where the notebook looks **first** —
+   uploads always win over anything in the repo.
+4. Run all cells.
+
+Names must match exactly: `roster.csv` and `responses.csv`. Uploads are lost
+when the Colab session ends, so re-upload if you reconnect.
+
+The notebook refuses to run on the placeholder roster and tells you to upload
+the real one, so a wrong winner cannot be announced silently. If it reports it
+cannot find a file, the upload did not land — re-upload and re-run that cell.
+A roster saved from Excel or Numbers is fine; the loader strips the BOM.
 
 ## How the count works
 
